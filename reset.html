@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ऐप अपडेट</title>
+<body style="font-family:sans-serif;text-align:center;padding:40px 16px"><p id="m">पुरानी फ़ाइलें हटाई जा रही हैं…</p>
+<script>
+(async()=>{const m=document.getElementById('m');try{
+const base=new URL('./',location.href).href;
+if('serviceWorker' in navigator)for(const r of await navigator.serviceWorker.getRegistrations())if(r.scope===base)await r.unregister();
+if(window.caches)for(const k of await caches.keys())if(k.startsWith('copy-'))await caches.delete(k);
+for(const f of ['index.html','app.js','style.css','fonts.css','sw.js'])await fetch(f,{cache:'reload'});
+m.textContent='हो गया। नई ऐप खुल रही है…';setTimeout(()=>location.replace('index.html'),1000);
+}catch(e){m.textContent='अपडेट नहीं हो पाया। इंटरनेट जाँचकर इस पेज को फिर खोलें।'}})();
+</script>
