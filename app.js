@@ -292,17 +292,37 @@ if(t.id=='bomr'){const k=$('omk').value,P=c.students.filter(s=>sel.has(s.id)),li
 if(t.id=='bsec'){const n=Math.max(1,+$('ncp').value||2);const d=dlg(`<h3>दूसरा व तीसरा पेज — प्रीव्यू</h3><div class="pv">${page2()}${page3()}</div><p style="font-size:13px;color:#556">पेज नंबर की जगह खाली छोड़ी गई है। एक PDF में ${n} सेट (${n*2} पेज) बनेंगे।</p><p><button id="pv23">PDF बनाएँ (${n} सेट)</button></p>`);$('pv23').onclick=()=>{d.close();pdf([],'दूसरा_तीसरा_पेज','second',n)};await sleep(200);await document.fonts.ready;fit(d);return}
 if(g('data-v'))return preview(c.students.find(s=>s.id==g('data-v').dataset.v));
 if(g('data-d')){const s=c.students.find(s=>s.id==g('data-d').dataset.d);if(await yes(s.nm+' को कक्षा से हटाएँ? (हिस्ट्री में रहेगा)')){c.students=c.students.filter(x=>x!=s);sel.delete(s.id);persist();renderList()}}});
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/';
+let segP,segOut;
+const loadSeg=()=>segP||(segP=new Promise((ok,no)=>{const t=document.createElement('script');t.src=MP+'selfie_segmentation.js';t.crossOrigin='anonymous';t.onload=async()=>{try{const g=new SelfieSegmentation({locateFile:f=>MP+f});g.setOptions({modelSelection:0});g.onResults(r=>segOut=r);await g.initialize();ok(g)}catch(e){no(e)}};t.onerror=no;document.head.appendChild(t)}).catch(e=>{segP=null;throw e}));
+const toCanvas=u=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);ok(c)};i.onerror=no;i.src=u});
+async function whiteBg(u){const src=await toCanvas(u),g=await loadSeg();segOut=null;await g.send({image:src});if(!segOut)throw 0;
+const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');
+x.filter=`blur(${Math.max(1,Math.round(src.width/600))}px)`;x.drawImage(segOut.segmentationMask,0,0,c.width,c.height);x.filter='none';
+x.globalCompositeOperation='source-in';x.drawImage(src,0,0);x.globalCompositeOperation='destination-over';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);return c.toDataURL('image/jpeg',.95)}
+async function enhance(u){const c=await toCanvas(u),x=c.getContext('2d'),w=c.width,h=c.height,im=x.getImageData(0,0,w,h),d=im.data,H=new Array(256).fill(0);let n=0;
+for(let i=0;i<d.length;i+=4){const l=(d[i]*3+d[i+1]*6+d[i+2])/10|0;if(l<248){H[l]++;n++}}
+const pct=p=>{let a=0;for(let i=0;i<256;i++){a+=H[i];if(a>=n*p)return i}return 255};
+const lo=Math.min(pct(.01),60),hi=Math.max(pct(.99),190),lut=new Uint8ClampedArray(256);
+for(let i=0;i<256;i++)lut[i]=i>=248?i:255*Math.pow(Math.min(1,Math.max(0,(i-lo)/(hi-lo))),.92);
+for(let i=0;i<d.length;i+=4){d[i]=lut[d[i]];d[i+1]=lut[d[i+1]];d[i+2]=lut[d[i+2]]}
+const o=d.slice(),r=w*4;for(let y=1;y<h-1;y++)for(let i=y*r+4;i<(y+1)*r-4;i++){if(i%4==3)continue;d[i]=o[i]+.35*(4*o[i]-o[i-4]-o[i+4]-o[i-r]-o[i+r])/2}
+x.putImageData(im,0,0);return c.toDataURL('image/jpeg',.95)}
 async function register(eid){const home=db.classes.find(c=>c.students.some(x=>x.id==eid)),ed=eid?home?.students.find(x=>x.id==eid)||db.hist[eid]:null,o=home||cls(),om=(home?.name||(ed?ed.cls:o?.name)||'').match(/^कक्षा (\d+)(?: – (.*))?$/),histOnly=!!eid&&!home;
 let pic=(eid&&pho(eid))||'',st=null,face='environment';const stop=()=>{st?.getTracks().forEach(t=>t.stop());st=null};
 const title=eid?'जानकारी बदलें':'बच्चों का रजिस्ट्रेशन करें';
 const v=await modal(`<h3>${title}</h3><div class="grid">${histOnly?'':`<label>कक्षा<select id="m_c">${[6,7,8,9,10,11,12].map(n=>`<option ${n==(om?om[1]:10)?'selected':''}>${n}</option>`).join('')}</select></label><label>अनुभाग / बैच (वैकल्पिक)<input id="m_s" value="${esc(om?.[2]||'')}"></label>`}<label>नाम<input id="m_nm" value="${esc(ed?.nm)}"></label><label>रोल नंबर (खाली छोड़ें तो अपने आप)<input id="m_rn" inputmode="numeric" value="${esc(ed?.rn)}"></label></div>
 <div class="cam"><img id="m_pv" alt="फ़ोटो"><video id="m_v" autoplay playsinline muted hidden></video></div>
-<div class="tools"><button class="g" id="m_cam">कैमरा खोलें</button><button id="m_snap" hidden>फ़ोटो खींचें</button><button class="g" id="m_flip" hidden>कैमरा पलटें</button><label class="btn g2">गैलरी से अपलोड<input type="file" id="m_ph" accept="image/*" hidden></label><button class="x" id="m_rm">फ़ोटो हटाएँ</button></div>`+btns('रद्द करें',eid?'सेव करें':'रजिस्टर करें'),(d,done)=>{const g=i=>d.querySelector(i);
+<div class="tools"><button class="g" id="m_cam">कैमरा खोलें</button><button id="m_snap" hidden>फ़ोटो खींचें</button><button class="g" id="m_flip" hidden>कैमरा पलटें</button><label class="btn g2">गैलरी से अपलोड<input type="file" id="m_ph" accept="image/*" hidden></label><button class="g" id="m_bg">बैकग्राउंड सफ़ेद करें</button><button class="g" id="m_en">फ़ोटो साफ़ करें</button><button class="g" id="m_un">पहले जैसी</button><button class="x" id="m_rm">फ़ोटो हटाएँ</button></div>`+btns('रद्द करें',eid?'सेव करें':'रजिस्टर करें'),(d,done)=>{const g=i=>d.querySelector(i);
 const view=live=>{g('#m_v').hidden=!live;g('#m_snap').hidden=g('#m_flip').hidden=!live;g('#m_pv').hidden=live||!pic;if(pic)g('#m_pv').src=pic};view(false);
 const open=async()=>{stop();try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:face,width:{ideal:1920},height:{ideal:1440}}});if(!d.open)return stop();g('#m_v').srcObject=st;view(true)}catch(e){view(false);alert('कैमरा नहीं खुला। ब्राउज़र में कैमरा की अनुमति दें और https लिंक से खोलें, या गैलरी से अपलोड करें।')}};
 g('#m_cam').onclick=open;g('#m_flip').onclick=()=>{face=face=='user'?'environment':'user';open()};
 g('#m_snap').onclick=()=>{const m=g('#m_v');if(!m.videoWidth)return;const k=document.createElement('canvas');k.width=m.videoWidth;k.height=m.videoHeight;k.getContext('2d').drawImage(m,0,0);pic=k.toDataURL('image/jpeg',.95);stop();view(false)};
 g('#m_ph').onchange=async e=>{const f=e.target.files[0];if(f){stop();pic=await img(f,1600,1);view(false)}};
+const prev=[];const edit=async(btn,fn)=>{if(!pic)return alert('पहले फ़ोटो लें या अपलोड करें।');const was=pic,label=btn.textContent;btn.textContent='रुकिए…';const bs=['#m_bg','#m_en','#m_un','#m_y'].map(g);bs.forEach(b=>b.disabled=true);
+try{const out=await fn(was);if(pic===was){prev.push(was);pic=out;view(false)}}catch(e){alert('यह काम नहीं हो पाया। पहली बार इंटरनेट चालू रखें और दोबारा दबाएँ।')}btn.textContent=label;bs.forEach(b=>b.disabled=false)};
+g('#m_bg').onclick=()=>edit(g('#m_bg'),whiteBg);g('#m_en').onclick=()=>edit(g('#m_en'),enhance);
+g('#m_un').onclick=()=>{if(prev.length){pic=prev.pop();view(false)}};
 g('#m_rm').onclick=()=>{stop();pic='';view(false)};
 d.addEventListener('cancel',stop,{once:true});
 g('#m_y').onclick=()=>{if(!g('#m_nm').value.trim())return g('#m_nm').focus();stop();done({k:g('#m_c')?.value,sec:g('#m_s')?.value.trim(),nm:g('#m_nm').value.trim(),rn:g('#m_rn').value.trim()})};g('#m_n').onclick=()=>{stop();done(null)}});
