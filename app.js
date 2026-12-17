@@ -62,7 +62,7 @@ h+=T(1112,775,'कृपया नीचे दिए गए स्थान प
 // नीचे की पट्टी
 h+=T(60,842,'क्या आप भी टॉपर बनना चाहते हैं? तो सबसे',19,{b:0,w:320})+T(60,868,'पहले टॉपर्स की तरह कॉपी लिखना सीखें!',19,{b:0,w:320});
 h+=T(412,834,'क्या आपको नहीं पता कि परीक्षा में अपने उत्तरों को सुंदर,',17,{b:0,w:365})+T(412,858,'व्यवस्थित और प्रभावशाली तरीके से कैसे प्रस्तुत करें? तो अब',17,{b:0,w:365})+T(412,882,'चिंता छोड़िए! आज ही जुड़िए – '+n.name,17,{b:0,w:365});
-h+=T(832,846,n.addr,16,{b:0,w:275})+T(832,870,'Instagram: '+n.insta,16,{b:0,w:275})+T(832,892,'YouTube: '+n.yt,16,{b:0,w:275});
+h+=T(832,840,n.addr,14,{b:0,w:275})+T(832,858,'Instagram: '+n.insta,14,{b:0,w:275})+T(832,876,'YouTube: '+n.yt,14,{b:0,w:275})+T(832,894,'Telegram: '+n.tg,14,{b:0,w:275});
 h+=B(1130,800,158,80)+T(1209,830,'जाँचकर्ता के हस्ताक्षर',17,{...C,w:145})+T(1209,850,'(Signature Of Invigilator)',12,C);
 return svg(h)}
 
@@ -84,6 +84,7 @@ h+=T(1118,891,n.name,15,{a:'end'});
 return svg(h)}
 const page3=()=>page2(1);
 
+const FIX={name:'JANKI ONLINE CLASSES',yt:'Janki Online Classes',insta:'Janki Online Classes',tg:'Janki Online Classes'};
 const I=[['name','संस्था का नाम','GYAN ACADEMY JAMUI'],['tag','टैगलाइन','आपके उज्ज्वल भविष्य के लिए'],['exam','परीक्षा का नाम','वार्षिक मूल्यांकन परीक्षा'],['addr','पता','Offline Center: Bithlapur, Jamui'],['insta','इंस्टाग्राम','@gyanacademyjamui'],['yt','यूट्यूब','Gyan Academy Jamui'],['board','दूसरे पृष्ठ का शीर्षक','BSEB'],['dist','जिला (उपस्थिति पत्रक में)','JAMUI']];
 const K=[['en','परीक्षा संख्या'],['rc','रोल कोड'],['date','परीक्षा की तिथि','date'],['ser','श्रृंखला अक्षर (जैसे A)']];
 const SUBJ=[['अनिवार्य विषय',[['गणित (Mathematics)',110],['सामाजिक विज्ञान (Social Science)',111],['विज्ञान (Science)',112],['अंग्रेजी सामान्य (English)',113]]],['मातृभाषा (MIL)',[['हिंदी (Hindi)',101],['बंगला (Bangla)',102],['उर्दू (Urdu)',103],['मैथिली (Maithili)',104]]],['द्वितीय भारतीय भाषा (SIL)',[['संस्कृत (Sanskrit)',105],['अहिंदी / राष्ट्रभाषा हिंदी (Non-Hindi)',106],['अरबी (Arabic)',107],['फारसी (Persian)',108],['भोजपुरी (Bhojpuri)',109]]],['ऐच्छिक विषय',[['उच्च गणित (Higher Mathematics)',114],['वाणिज्य (Commerce)',115],['अर्थशास्त्र (Economics)',116],['ललित कला (Fine Arts)',117],['गृह विज्ञान (Home Science)',118],['नृत्य (Dance)',119],['संगीत (Music)',120]]]];
@@ -102,7 +103,7 @@ const code=c=>{const f=sj(c).flatMap(g=>g[1]).find(x=>x[0]==c.sub);return f?Stri
 const yy=c=>String(c.date?new Date(c.date).getFullYear():new Date().getFullYear()).slice(-2);
 const gen=c=>{c.ctr=(c.ctr||0)+1;return yy(c)+(c.ser||'A').toUpperCase()+String(c.ctr).padStart(5,'0')};
 function prep(c,list){const k=c.sub+'|'+c.pali;if(c.bkFor!==k){c.students.forEach(s=>s.bk=gen(c));c.bkFor=k}else if(c.fresh)list.forEach(s=>s.bk=gen(c));else list.forEach(s=>{if(!s.bk)s.bk=gen(c)});persist();renderList()}
-let db={inst:{},classes:[]},photos={},cid=null,sel=new Set(),q='';I.forEach(f=>db.inst[f[0]]=f[2]);
+let db={inst:{},classes:[]},photos={},cid=null,sel=new Set(),q='';I.forEach(f=>db.inst[f[0]]=f[2]);Object.assign(db.inst,FIX);
 const EMB=/[?&]emb=1/.test(location.search);if(EMB)document.documentElement.classList.add('emb');let appPh={},altPh={};const pho=id=>photos[id]||appPh[id]||'';let _rdy;const ready=new Promise(r=>_rdy=r);
 const sleep=t=>new Promise(r=>setTimeout(r,t));
 const idb=new Promise(res=>{try{const r=indexedDB.open('copymaker2',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
@@ -248,6 +249,7 @@ const all=new Set(db.classes.flatMap(c=>c.students.map(s=>s.id)));[appPh,altPh].
 if(!db.classes.some(c=>c.id==cid))cid=db.classes[0]?.id;persist();kv('set','appph',JSON.stringify({p:appPh,a:altPh}));render()}
 
 function render(){
+Object.assign(db.inst,FIX);
 $('tabs').innerHTML=db.classes.map(c=>`<button class="tab ${c.id==cid?'on':''}" data-c="${c.id}">${esc(c.name)} <small>${c.students.length}</small></button>`).join('')+'<button class="tab nw" id="nc">बच्चों का रजिस्ट्रेशन करें</button>';
 const c=cls();
 if(!c){$('cls').innerHTML=EMB?'<div class="card empty">ऐप में अभी कोई बच्चा नहीं जुड़ा है।<br>पहले "बच्चे" टैब में बच्चे जोड़ें।</div>':'<div class="card empty">अभी कोई बच्चा रजिस्टर नहीं है।<br><br><button id="nc2">बच्चों का रजिस्ट्रेशन करें</button></div>';$('bar').style.display='none';return}
@@ -269,7 +271,7 @@ function bar(){const c=cls();if(!c)return;const ok=$('omk')?$('omk').value:'o',n
 $('bar').innerHTML=`<div class="br"><b>उत्तर पुस्तिका<small>पहला पेज</small></b><div class="bc"><button id="bsel">चुने हुए (${n})</button><button id="ball">पूरी कक्षा (${c.students.length})</button></div></div><div class="br"><b>दूसरा व तीसरा<small>पेज (एक PDF)</small></b><div class="bc"><label class="nb">सेट<input id="ncp" type="number" min="1" value="${$('ncp')?$('ncp').value:2}"></label><button class="d" id="bsec">प्रीव्यू / PDF</button></div></div><div class="br"><b>OMR व<small>उपस्थिति पत्रक</small></b><div class="bc"><select id="omk"><option value="o" ${ok=='o'?'selected':''}>OMR उत्तर पत्रक</option><option value="a" ${ok=='a'?'selected':''}>उपस्थिति पत्रक A</option><option value="b" ${ok=='b'?'selected':''}>उपस्थिति पत्रक B</option><option value="all" ${ok=='all'?'selected':''}>तीनों (OMR + A + B)</option></select><button class="d" id="bomr">प्रीव्यू / PDF</button></div></div>`}
 function dlg(html){const d=$('dlg');d.innerHTML=html+'<p style="text-align:right"><button class="g" data-close>बंद करें</button></p>';d.showModal();return d}
 async function preview(s){if(!s.bk){s.bk=gen(cls());persist()}const d=dlg(`<div class="pv">${page1(full(cls(),s))}</div><p><button id="pvpdf">इसका पहला पेज पीडीएफ़ बनाएँ</button></p>`);$('pvpdf').onclick=()=>{d.close();prep(cls(),[s]);pdf([full(cls(),s)],s.nm+'_'+s.rn)};await sleep(200);await document.fonts.ready;fit(d)}
-function settings(){const d=dlg(`<h3>संस्था की सेटिंग</h3><div class="grid">${I.map(([k,l])=>`<label>${l}<input data-i="${k}" value="${esc(db.inst[k])}"></label>`).join('')}</div>`);
+function settings(){const d=dlg(`<h3>संस्था की सेटिंग</h3><div class="grid">${I.filter(([k])=>!(k in FIX)&&k!='addr').map(([k,l])=>`<label>${l}<input data-i="${k}" value="${esc(db.inst[k])}"></label>`).join('')}</div>`);
 }
 
 
