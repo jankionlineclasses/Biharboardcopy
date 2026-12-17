@@ -1,8 +1,8 @@
-const V='copy-v3',F=['index.html','style.css','app.js','fonts.css'];
+const V='copy-v4',F=['index.html','style.css','app.js','fonts.css'];
 const get=f=>fetch(f,{cache:'no-cache'});
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>Promise.allSettled(F.map(async f=>{const r=await get(f);if(r.ok)await c.put(new URL(f,registration.scope).href,r)}))))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('copy-')&&x!==V&&x!=='copy-ml').map(x=>caches.delete(x)))).then(()=>clients.claim())));
-self.addEventListener('fetch',e=>{if(e.request.url.startsWith('https://cdn.jsdelivr.net/npm/@mediapipe/')){e.respondWith(caches.open('copy-ml').then(async c=>{const h=await c.match(e.request);if(h)return h;const r=await fetch(e.request);if(r.ok)c.put(e.request,r.clone());return r}));return}const u=new URL(e.request.url);if(e.request.method!=='GET'||!u.href.startsWith(registration.scope))return;
+self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&/^https:\/\/(cdn\.jsdelivr\.net\/npm\/|staticimgly\.com\/)/.test(e.request.url)){e.respondWith(caches.open('copy-ml').then(async c=>{const h=await c.match(e.request);if(h)return h;const r=await fetch(e.request);if(r.ok)c.put(e.request,r.clone());return r}));return}const u=new URL(e.request.url);if(e.request.method!=='GET'||!u.href.startsWith(registration.scope))return;
 const n=u.pathname.endsWith('/')?'index.html':u.pathname.split('/').pop();if(!F.includes(n))return;
 const key=new URL(n,registration.scope).href;
 e.respondWith(caches.open(V).then(async c=>{const hit=await c.match(key);

@@ -296,10 +296,30 @@ const MP='https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.167546
 let segP,segOut;
 const loadSeg=()=>segP||(segP=new Promise((ok,no)=>{const t=document.createElement('script');t.src=MP+'selfie_segmentation.js';t.crossOrigin='anonymous';t.onload=async()=>{try{const g=new SelfieSegmentation({locateFile:f=>MP+f});g.setOptions({modelSelection:0});g.onResults(r=>segOut=r);await g.initialize();ok(g)}catch(e){no(e)}};t.onerror=no;document.head.appendChild(t)}).catch(e=>{segP=null;throw e}));
 const toCanvas=u=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);ok(c)};i.onerror=no;i.src=u});
-async function whiteBg(u){const src=await toCanvas(u),g=await loadSeg();segOut=null;await g.send({image:src});if(!segOut)throw 0;
+const BG='https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm';
+/* मास्क की सफ़ाई: हल्का धुंधलापन हटाओ और व्यक्ति से अलग छूटे धब्बे मिटाओ */
+function cleanAlpha(d,w,h){const n=w*h,lab=new Int32Array(n),st=new Int32Array(n),size=[0];let id=0,big=0;
+for(let i=0;i<n;i++){if(lab[i]||d[i*4+3]<128)continue;let t=0,c=0;lab[i]=++id;st[t++]=i;
+while(t){const p=st[--t],x=p%w;c++;for(const q of[x?p-1:-1,x<w-1?p+1:-1,p-w,p+w])if(q>=0&&q<n&&!lab[q]&&d[q*4+3]>=128){lab[q]=id;st[t++]=q}}
+size[id]=c;if(c>big)big=c}
+if(!big)return false;
+const keep=new Uint8Array(n),R=Math.max(2,Math.round(w/200));
+for(let p=0;p<n;p++)if(lab[p]&&size[lab[p]]>=big*.1)keep[p]=1;
+/* बालों का मुलायम किनारा बचाने के लिए रखे हुए हिस्से को R पिक्सेल फैलाओ */
+for(const[step,len,lines,line]of[[1,w,h,w],[w,h,w,1]]){const src=keep.slice();for(let l=0;l<lines;l++){const o=l*line;let last=-1e9;
+for(let k=0;k<len;k++){if(src[o+k*step])last=k;if(k-last<=R)keep[o+k*step]=1}last=1e9;
+for(let k=len-1;k>=0;k--){if(src[o+k*step])last=k;if(last-k<=R)keep[o+k*step]=1}}}
+for(let p=0;p<n;p++){let a=(d[p*4+3]/255-.12)/.76;a=a<0?0:a>1?1:a;d[p*4+3]=keep[p]?Math.round(a*a*(3-2*a)*255):0}
+return true}
+async function basicBg(u){const src=await toCanvas(u),g=await loadSeg();segOut=null;await g.send({image:src});if(!segOut)throw 0;
 const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');
 x.filter=`blur(${Math.max(1,Math.round(src.width/600))}px)`;x.drawImage(segOut.segmentationMask,0,0,c.width,c.height);x.filter='none';
 x.globalCompositeOperation='source-in';x.drawImage(src,0,0);x.globalCompositeOperation='destination-over';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);return c.toDataURL('image/jpeg',.95)}
+async function aiBg(u,btn){const m=await import(BG),blob=await(await fetch(u)).blob();
+const out=await m.removeBackground(blob,{model:'isnet_fp16',output:{format:'image/png'},progress:(k,cur,tot)=>{if(btn&&k.startsWith('fetch')&&tot)btn.textContent='डाउनलोड '+Math.round(cur/tot*100)+'%';else if(btn)btn.textContent='रुकिए…'}});
+const url=URL.createObjectURL(out);try{const f=await toCanvas(url),w=f.width,h=f.height,x=f.getContext('2d'),im=x.getImageData(0,0,w,h);
+if(!cleanAlpha(im.data,w,h))throw 0;x.putImageData(im,0,0);x.globalCompositeOperation='destination-over';x.fillStyle='#fff';x.fillRect(0,0,w,h);return f.toDataURL('image/jpeg',.95)}finally{URL.revokeObjectURL(url)}}
+async function whiteBg(u,btn){try{return await aiBg(u,btn)}catch(e){console.error(e);const r=await basicBg(u);toast('अच्छा वाला मॉडल नहीं चल पाया, साधारण तरीके से किया गया। इंटरनेट चालू रखकर दोबारा कोशिश करें।');return r}}
 async function enhance(u){const c=await toCanvas(u),x=c.getContext('2d'),w=c.width,h=c.height,im=x.getImageData(0,0,w,h),d=im.data,H=new Array(256).fill(0);let n=0;
 for(let i=0;i<d.length;i+=4){const l=(d[i]*3+d[i+1]*6+d[i+2])/10|0;if(l<248){H[l]++;n++}}
 const pct=p=>{let a=0;for(let i=0;i<256;i++){a+=H[i];if(a>=n*p)return i}return 255};
@@ -320,7 +340,7 @@ g('#m_cam').onclick=open;g('#m_flip').onclick=()=>{face=face=='user'?'environmen
 g('#m_snap').onclick=()=>{const m=g('#m_v');if(!m.videoWidth)return;const k=document.createElement('canvas');k.width=m.videoWidth;k.height=m.videoHeight;k.getContext('2d').drawImage(m,0,0);pic=k.toDataURL('image/jpeg',.95);stop();view(false)};
 g('#m_ph').onchange=async e=>{const f=e.target.files[0];if(f){stop();pic=await img(f,1600,1);view(false)}};
 const prev=[];const edit=async(btn,fn)=>{if(!pic)return alert('पहले फ़ोटो लें या अपलोड करें।');const was=pic,label=btn.textContent;btn.textContent='रुकिए…';const bs=['#m_bg','#m_en','#m_un','#m_y'].map(g);bs.forEach(b=>b.disabled=true);
-try{const out=await fn(was);if(pic===was){prev.push(was);pic=out;view(false)}}catch(e){alert('यह काम नहीं हो पाया। पहली बार इंटरनेट चालू रखें और दोबारा दबाएँ।')}btn.textContent=label;bs.forEach(b=>b.disabled=false)};
+try{const out=await fn(was,btn);if(pic===was){prev.push(was);pic=out;view(false)}}catch(e){alert('यह काम नहीं हो पाया। पहली बार इंटरनेट चालू रखें और दोबारा दबाएँ।')}btn.textContent=label;bs.forEach(b=>b.disabled=false)};
 g('#m_bg').onclick=()=>edit(g('#m_bg'),whiteBg);g('#m_en').onclick=()=>edit(g('#m_en'),enhance);
 g('#m_un').onclick=()=>{if(prev.length){pic=prev.pop();view(false)}};
 g('#m_rm').onclick=()=>{stop();pic='';view(false)};
