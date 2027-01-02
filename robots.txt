@@ -1,0 +1,5 @@
+
+User-agent: *
+Allow: /
+
+Sitemap: https://jankionlineclasses.github.io/Biharboardcopy/sitemap.xml
